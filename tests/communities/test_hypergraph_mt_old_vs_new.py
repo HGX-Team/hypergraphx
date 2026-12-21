@@ -4,8 +4,11 @@ psiOmega[0] is updated node by node to stay equal to the column sums of u. The
 original checked that with ``assert np.allclose(psiOmega[0], u.sum(axis=0))`` after
 every node update, summing the whole N x K matrix each time (O(N^2 K) per pass over
 the nodes); the current version checks it once per pass. It also tests isolated
-nodes against a set instead of a list. ``_HypergraphMTOld`` below is the model with
-the three original methods, copied verbatim, so both versions can be compared here:
+nodes against a set instead of a list. And each node's incidence values, which the
+original looked up in the sparse matrix for every node in every EM pass, are now
+looked up once per fit (``incidence_per_node``). ``_HypergraphMTOld`` below is the
+model with the three original methods, copied verbatim, so both versions can be
+compared here:
 the tests check they give identical results and that the new one is faster, and
 running this file as a script prints a timing table:
 
@@ -174,8 +177,13 @@ def _both(h, **kwargs):
 def test_new_matches_old(seed, K):
     h = _random_hypergraph(150, seed)
     new, old = _both(
-        h, K=K, seed=seed, normalizeU=False, baseline_r0=True,
-        n_realizations=2, max_iter=20,
+        h,
+        K=K,
+        seed=seed,
+        normalizeU=False,
+        baseline_r0=True,
+        n_realizations=2,
+        max_iter=20,
     )
     _assert_same(new, old)
 
@@ -185,8 +193,13 @@ def test_new_matches_old(seed, K):
 def test_new_matches_old_options(normalizeU, baseline_r0):
     h = _random_hypergraph(120, seed=5)
     new, old = _both(
-        h, K=3, seed=4, normalizeU=normalizeU, baseline_r0=baseline_r0,
-        n_realizations=2, max_iter=15,
+        h,
+        K=3,
+        seed=4,
+        normalizeU=normalizeU,
+        baseline_r0=baseline_r0,
+        n_realizations=2,
+        max_iter=15,
     )
     _assert_same(new, old)
 
@@ -195,8 +208,35 @@ def test_new_matches_old_with_isolated_nodes():
     # Isolated nodes take the other branch of the initial update.
     h = _random_hypergraph(100, seed=6, isolated=15)
     new, old = _both(
-        h, K=3, seed=1, normalizeU=False, baseline_r0=True,
-        n_realizations=1, max_iter=20,
+        h,
+        K=3,
+        seed=1,
+        normalizeU=False,
+        baseline_r0=True,
+        n_realizations=1,
+        max_iter=20,
+    )
+    _assert_same(new, old)
+
+
+def test_new_matches_old_weighted_with_zero_weights():
+    # Weighted incidence values, including edges of weight 0, go through the
+    # precomputed incidence_per_node.
+    r = random.Random(8)
+    edges = list(
+        {tuple(sorted(r.sample(range(100), r.choice((2, 3, 4))))) for _ in range(300)}
+    )
+    h = Hypergraph(
+        edges, weighted=True, weights=[r.choice((0, 1, 2, 5)) for _ in edges]
+    )
+    new, old = _both(
+        h,
+        K=3,
+        seed=2,
+        normalizeU=False,
+        baseline_r0=True,
+        n_realizations=2,
+        max_iter=20,
     )
     _assert_same(new, old)
 
@@ -216,8 +256,12 @@ def test_check_still_catches_a_broken_invariant():
 def _speed(n, max_iter=5):
     h = _random_hypergraph(n, seed=0)
     kwargs = dict(
-        K=3, seed=0, normalizeU=False, baseline_r0=False,
-        n_realizations=1, max_iter=max_iter,
+        K=3,
+        seed=0,
+        normalizeU=False,
+        baseline_r0=False,
+        n_realizations=1,
+        max_iter=max_iter,
     )
     old_s, old = _fit(_HypergraphMTOld, h, **dict(kwargs))
     new_s, new = _fit(HypergraphMT, h, **dict(kwargs))
@@ -225,14 +269,16 @@ def _speed(n, max_iter=5):
     return old_s, new_s
 
 
-# The gain grows with n (measured 1.4x at 1000 nodes, 1.8x at 4000, 3.3x at 16000):
-# the old check costs O(N K) per node, the rest of a node update does not grow with N.
+# Measured 2.0x at 1000 nodes, 2.6x at 4000, 4.7x at 16000. Of that, looking up the
+# incidence values once per fit gives a steady ~1.4x; checking psiOmega once per pass
+# gives the part that grows with n (the old check cost O(N K) per node). 2.0x at 4000
+# fails if either of the two is lost (the check alone gave 1.8x, the lookup alone less).
 def test_new_is_faster_than_old():
     n = 4000
     old_s, new_s = _speed(n)
     speedup = old_s / new_s
     print(f"n={n}: old {old_s:.2f}s, new {new_s:.2f}s, {speedup:.2f}x")
-    assert speedup > 1.3, f"old {old_s:.2f}s, new {new_s:.2f}s: only {speedup:.2f}x"
+    assert speedup > 2.0, f"old {old_s:.2f}s, new {new_s:.2f}s: only {speedup:.2f}x"
 
 
 if __name__ == "__main__":

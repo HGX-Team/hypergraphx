@@ -241,6 +241,11 @@ class HypergraphMT:
         self.hye_per_node = hypergraph.incident_edges_by_node(
             index_by="position", node_order=node_order
         )
+        # Each node's incidence values over its hyperedges. The matrix does not change
+        # during fit, so they are looked up once here.
+        self.incidence_per_node = [
+            self.incidence[[i], hyes] for i, hyes in enumerate(self.hye_per_node)
+        ]
         # List of list containing the indices of hyperedges with a given degree.
         edges_by_size = hypergraph.edges_by_size(index_by="position")
         self.HyD2eId = [edges_by_size.get(d, []) for d in range(2, self.D + 1)]
@@ -635,7 +640,7 @@ class HypergraphMT:
                 if success:
                     u_tmp = np.einsum(
                         "I,Ik->k",
-                        self.incidence[[i], self.hye_per_node[i]],
+                        self.incidence_per_node[i],
                         self.rho[self.hye_per_node[i]][:, ks],
                     )
                     u_tmp_den = self.gammaU + np.sum(
