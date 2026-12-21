@@ -521,21 +521,16 @@ def adjacency_factor(hypergraph: Hypergraph | TemporalHypergraph, t: int = 0):
         matrix, mapping = hypergraph.annealed_adjacency_matrix(return_mapping=True)
     else:
         raise ValueError("An Hypergraph or Temporal Hypergraph must be provided.")
-    new_mapping = dict()
-    for k, v in mapping.items():
-        new_mapping[v] = k
-    mapping = new_mapping
-    res = dict()
-    for node1 in hypergraph.get_nodes():
-        res[node1] = 0
-        for node2 in hypergraph.get_nodes():
-            if node1 != node2:
-                try:
-                    val = round(float(matrix[mapping[node1], mapping[node2]]), 3)
-                except IndexError:
-                    val = round(float(matrix[mapping[node2], mapping[node1]]), 3)
+    # Walk each row's stored entries (O(nnz)), instead of a full N^2 element lookups.
+    matrix = sparse.csr_array(matrix)
+    indptr, indices, data = matrix.indptr, matrix.indices, matrix.data
+    res = {node: 0 for node in hypergraph.get_nodes()}
+    for i, node in mapping.items():
+        for j in range(indptr[i], indptr[i + 1]):
+            if indices[j] != i:
+                val = round(float(data[j]), 3)
                 if val != 0:
-                    res[node1] += val**t
+                    res[node] += val**t
     return res
 
 
