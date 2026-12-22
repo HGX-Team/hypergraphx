@@ -241,6 +241,11 @@ class HypergraphMT:
         self.hye_per_node = hypergraph.incident_edges_by_node(
             index_by="position", node_order=node_order
         )
+        # Each node's incidence values over its hyperedges. The matrix does not change
+        # during fit, so they are looked up once here.
+        self.incidence_per_node = [
+            self.incidence[[i], hyes] for i, hyes in enumerate(self.hye_per_node)
+        ]
         # List of list containing the indices of hyperedges with a given degree.
         edges_by_size = hypergraph.edges_by_size(index_by="position")
         self.HyD2eId = [edges_by_size.get(d, []) for d in range(2, self.D + 1)]
@@ -486,11 +491,12 @@ class HypergraphMT:
         """First update of the matrices u, psiOmega and psiBarOmega."""
         self.u = np.copy(self.u0_dummy)
         self.u_old = np.copy(self.u0_dummy)
+        isolates = set(self.isolates)
 
         for i in range(self.N):
             self._update_psiBarOmega(i)
 
-            if i not in self.isolates:
+            if i not in isolates:
                 self.u[i] = self.u0_current_real_t0[i]
                 self.u[i] /= self.u[i].sum()
                 low_values_indices = (
@@ -503,6 +509,13 @@ class HypergraphMT:
             self._update_psiOmega(i=i, r=r)
 
             self.u_old[i] = np.copy(self.u[i])
+        self._check_psiOmega_sums()
+
+    def _check_psiOmega_sums(self) -> None:
+        """psiOmega[0] is updated node by node to stay equal to the column sums of u.
+        Checked once per pass over the nodes: checking it after every node made a
+        pass O(N^2 K)."""
+        assert np.allclose(self.psiOmega[0], self.u.sum(axis=0))
 
     def _update_psiBarOmega(self, i: int, ks: Optional[int] = None) -> bool:
         """Update psiBarOmega matrix.
@@ -552,7 +565,6 @@ class HypergraphMT:
         """
         if ks is None:
             self.psiOmega[0] = self.psiOmega[0] + (self.u[i] - self.u_old[i])
-            assert np.allclose(self.psiOmega[0], self.u.sum(axis=0))
             for d in range(1, self.D):
                 self.psiOmega[d] = (
                     self.psiOmega[d]
@@ -562,7 +574,6 @@ class HypergraphMT:
             self.psiOmega[0][ks] = self.psiOmega[0][ks] + (
                 self.u[i][ks] - self.u_old[i][ks]
             )
-            assert np.allclose(self.psiOmega[0], self.u.sum(axis=0))
             for d in range(1, self.D):
                 self.psiOmega[d][ks] = (
                     self.psiOmega[d][ks]
@@ -629,7 +640,7 @@ class HypergraphMT:
                 if success:
                     u_tmp = np.einsum(
                         "I,Ik->k",
-                        self.incidence[[i], self.hye_per_node[i]],
+                        self.incidence_per_node[i],
                         self.rho[self.hye_per_node[i]][:, ks],
                     )
                     u_tmp_den = self.gammaU + np.sum(
@@ -660,6 +671,7 @@ class HypergraphMT:
                     self._update_psiOmega(i=i, ks=ks)
             self.u_old[i] = np.copy(self.u[i])
             # dist_u = np.amax(abs(self.u - self.u_old))
+        self._check_psiOmega_sums()
 
     @staticmethod
     def enforce_constraint_u(num: np.array, den: float) -> float:
