@@ -171,7 +171,10 @@ def _both(h, **kwargs):
     return new, old
 
 
-# Both versions give identical results.
+# Both versions give identical results. The changed code is the EM passes, which run
+# the same from any starting point, so these tests start from a random u
+# (baseline_r0=False). The spectral clustering start needs scikit-learn, an optional
+# dependency: only test_new_matches_old_options covers it, and skips without it.
 @pytest.mark.parametrize("seed", [0, 1, 2])
 @pytest.mark.parametrize("K", [2, 3, 5])
 def test_new_matches_old(seed, K):
@@ -181,7 +184,7 @@ def test_new_matches_old(seed, K):
         K=K,
         seed=seed,
         normalizeU=False,
-        baseline_r0=True,
+        baseline_r0=False,
         n_realizations=2,
         max_iter=20,
     )
@@ -191,6 +194,11 @@ def test_new_matches_old(seed, K):
 @pytest.mark.parametrize("normalizeU", [False, True])
 @pytest.mark.parametrize("baseline_r0", [False, True])
 def test_new_matches_old_options(normalizeU, baseline_r0):
+    if baseline_r0:
+        pytest.importorskip(
+            "sklearn",
+            reason="HySC requires scikit-learn; skip when optional dependency is missing.",
+        )
     h = _random_hypergraph(120, seed=5)
     new, old = _both(
         h,
@@ -212,7 +220,7 @@ def test_new_matches_old_with_isolated_nodes():
         K=3,
         seed=1,
         normalizeU=False,
-        baseline_r0=True,
+        baseline_r0=False,
         n_realizations=1,
         max_iter=20,
     )
@@ -234,7 +242,7 @@ def test_new_matches_old_weighted_with_zero_weights():
         K=3,
         seed=2,
         normalizeU=False,
-        baseline_r0=True,
+        baseline_r0=False,
         n_realizations=2,
         max_iter=20,
     )
@@ -244,7 +252,7 @@ def test_new_matches_old_weighted_with_zero_weights():
 def test_check_still_catches_a_broken_invariant():
     # The once-per-pass check must still fail if psiOmega[0] drifts from u's sums.
     model = HypergraphMT(n_realizations=1, max_iter=1, verbose=False)
-    model.fit(_random_hypergraph(50, seed=0), K=2, seed=0)
+    model.fit(_random_hypergraph(50, seed=0), K=2, seed=0, baseline_r0=False)
     model.psiOmega[0] += 1.0
     with pytest.raises(AssertionError):
         model._check_psiOmega_sums()
