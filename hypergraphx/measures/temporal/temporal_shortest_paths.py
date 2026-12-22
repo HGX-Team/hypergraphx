@@ -333,6 +333,12 @@ def P5_calc_best_paths(
 
     """
 
+    # new-node -> OG-node, looked up below.
+    # If a new-node appears more than once, the first row wins.
+    og_node_of = {}
+    for new_node, og_node in zip(temp["new-node"], temp["OG-node"]):
+        og_node_of.setdefault(new_node, og_node)
+
     SHORTEST_PATH_DATA = dict()
     ctr = 0
     bigctr = 0
@@ -343,14 +349,10 @@ def P5_calc_best_paths(
             u in start_node_labels
         ), "for the single_source_dijkstra algorithm, the nodes in the resulting dict MUST only be start_nodes"
 
-        person1 = int(
-            temp[temp["new-node"] == u]["OG-node"].values[0]
-        )  # assert len(temp[temp['new-node']==u]
+        person1 = int(og_node_of[u])
         for v, lenhoS in zip(lengths.keys(), lengths.values()):
             pathhoS = paths[v]
-            person2 = int(
-                temp[temp["new-node"] == v]["OG-node"].values[0]
-            )  # assert len(temp[temp['new-node']==v]['OG-node'].values.tolist())==1
+            person2 = int(og_node_of[v])
 
             if person1 == person2 or u == v:
                 continue
