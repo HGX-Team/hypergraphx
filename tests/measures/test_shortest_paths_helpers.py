@@ -4,6 +4,8 @@ import networkx as nx
 
 from hypergraphx import Hypergraph
 from hypergraphx.measures.shortest_paths import (
+    calc_HO_shortest_paths,
+    calc_ho_shortest_paths,
     dict_to_df,
     HO_convert_node_labels_to_integers,
     calc_sizes_redundancies_of_shortest_paths,
@@ -71,3 +73,29 @@ def test_calc_sizes_redundancies_and_props():
 
     prop_dyad = calc_prop_of_each_path_is_dyad(enriched, spl)
     assert {"spl", "pd"}.issubset(prop_dyad.columns)
+
+
+def test_calc_ho_shortest_paths_lengths():
+    """Test that the DataFrame holds the lengths of the paths."""
+    hg = Hypergraph(edge_list=[("a", "b", "c"), ("c", "d")])
+    paths, lengths = calc_ho_shortest_paths(hg)
+
+    assert paths["a"]["d"] == ["a", "c", "d"]
+    assert lengths.loc["a", "b"] == 1
+    assert lengths.loc["a", "d"] == 2
+    assert np.isnan(lengths.loc["a", "a"])
+
+
+def test_calc_HO_shortest_paths_keeps_node_labels():
+    """Test the lengths and sizes when the first edge doesn't start with node 0."""
+    hg = Hypergraph(edge_list=[(2, 3, 4), (0, 1), (1, 2)])
+    spl_ho, spl_dy, spl_onlyho, avg_size, _ = calc_HO_shortest_paths(hg)
+
+    assert spl_ho.loc[0, 1] == 1
+    assert spl_ho.loc[0, 4] == 3
+    assert spl_dy.loc[0, 2] == 2
+    assert np.isnan(spl_dy.loc[0, 4])
+    assert spl_onlyho.loc[3, 4] == 1
+    assert np.isnan(spl_onlyho.loc[0, 1])
+    assert avg_size.loc[2, 4] == 3
+    assert avg_size.loc[1, 4] == 2.5
