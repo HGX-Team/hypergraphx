@@ -609,7 +609,7 @@ def temporal_adjacency_matrix_by_order(
     for t in subhypergraphs.keys():
         hypergraph_t = subhypergraphs[t]
         adj_t, matrix_map = adjacency_matrix_by_order(
-            hypergraph_t, order, return_mapping=return_mapping, format=format
+            hypergraph_t, order, return_mapping=True, format=format
         )
         temporal_adjacency[t] = adj_t
         if return_mapping:
