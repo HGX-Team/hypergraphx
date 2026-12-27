@@ -7,7 +7,8 @@ node label. The original found it by filtering the whole ``temp`` DataFrame
 the current one builds a ``new-node -> OG-node`` dict once. ``_P5_calc_best_paths_old``
 below is the original, copied verbatim (only renamed), so both versions can be
 compared here: the tests check they return the same paths and that the new one is
-faster, and running this file as a script prints a timing table:
+faster (the speed test runs only with ``pytest -m speed``), and running this file as
+a script prints a timing table:
 
     PYTHONPATH=. python tests/measures/temporal/test_p5_best_paths_old_vs_new.py
 """
@@ -207,6 +208,7 @@ def _speed(num_people, num_times, contacts_per_time):
     return old_s, new_s, len(args[1]), _num_pairs(args[2])
 
 
+@pytest.mark.speed
 def test_new_is_faster_than_old():
     old_s, new_s, rows, pairs = _speed(*SPEED_CASE)
     speedup = old_s / new_s

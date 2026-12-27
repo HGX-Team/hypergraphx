@@ -3,8 +3,8 @@
 The original version looked up all N^2 entries of the sparse adjacency matrix one by
 one; the current one walks only the stored nonzeros. ``_adjacency_factor_old`` below
 is that original, copied verbatim, so both versions can be compared here: the tests
-check they agree and that the new one is faster, and running this file as a script
-prints a timing table:
+check they agree and that the new one is faster (the speed test runs only with
+``pytest -m speed``), and running this file as a script prints a timing table:
 
     PYTHONPATH=. python tests/linalg/test_adjacency_factor.py [sizes...]
 """
@@ -230,6 +230,7 @@ def test_large_temporal_matches_reference(n, num_times):
 
 # Speed: both versions on the same hypergraph. A ratio, not a fixed time limit, so
 # it holds on slow and fast machines alike. Measured ~100x at n=300, ~375x at 1000.
+@pytest.mark.speed
 @pytest.mark.parametrize("n", [300, 1000])
 def test_new_is_faster_than_old(n):
     h = _random_hypergraph(n, (2, 3, 4), seed=0)

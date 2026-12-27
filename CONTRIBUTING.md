@@ -26,6 +26,10 @@ python -m build
 twine check dist/*
 ```
 
+`pytest` leaves out the speed tests, which time an optimized function against its
+original version. If you change one of those functions, run them with
+`pytest -m speed`.
+
 If you want to run pre-commit hooks across the repository:
 
 ```bash

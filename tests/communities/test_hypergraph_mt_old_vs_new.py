@@ -9,8 +9,9 @@ original looked up in the sparse matrix for every node in every EM pass, are now
 looked up once per fit (``incidence_per_node``). ``_HypergraphMTOld`` below is the
 model with the three original methods, copied verbatim, so both versions can be
 compared here:
-the tests check they give identical results and that the new one is faster, and
-running this file as a script prints a timing table:
+the tests check they give identical results and that the new one is faster (the
+speed test runs only with ``pytest -m speed``), and running this file as a script
+prints a timing table:
 
     PYTHONPATH=. python tests/communities/test_hypergraph_mt_old_vs_new.py
 """
@@ -281,6 +282,7 @@ def _speed(n, max_iter=5):
 # incidence values once per fit gives a steady ~1.4x; checking psiOmega once per pass
 # gives the part that grows with n (the old check cost O(N K) per node). 2.0x at 4000
 # fails if either of the two is lost (the check alone gave 1.8x, the lookup alone less).
+@pytest.mark.speed
 def test_new_is_faster_than_old():
     n = 4000
     old_s, new_s = _speed(n)
