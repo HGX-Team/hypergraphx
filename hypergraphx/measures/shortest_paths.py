@@ -189,13 +189,15 @@ def dict_to_df(dict_sps, nodes):
     """
     nodes = sorted(nodes)  # sort to ensure consistent ordering for indices
 
+    index = {node: i for i, node in enumerate(nodes)}
+
     SPL_ho = np.empty((len(nodes), len(nodes)))
     SPL_ho.fill(np.nan)
 
     for u, dicto in dict_sps.items():
         for v, spl in dicto.items():
             if u != v:  # keep self-paths as nan
-                SPL_ho[u, v] = spl
+                SPL_ho[index[u], index[v]] = spl
 
     # convert to dataframe
     SPL_ho = pd.DataFrame(data=SPL_ho, index=sorted(nodes), columns=sorted(nodes))
@@ -234,7 +236,9 @@ def HO_convert_node_labels_to_integers(H: hgx.Hypergraph) -> hgx.Hypergraph:
 
     oldelist = H.get_edges()
 
-    mapping = {old: new for (old, new) in zip(H.get_nodes(), range(H.num_nodes()))}
+    mapping = {
+        old: new for (old, new) in zip(sorted(H.get_nodes()), range(H.num_nodes()))
+    }
 
     newelist = relabel(edges=oldelist, relabeling=mapping)
 
@@ -259,7 +263,11 @@ def calc_ho_shortest_paths(H: hgx.Hypergraph):
 
     G = clique_projection(H, keep_isolated=True)
     shortest_paths_ho = dict(nx.all_pairs_shortest_path(G))
-    SPL_ho = dict_to_df(dict_sps=shortest_paths_ho, nodes=H.get_nodes())
+    lengths = {
+        u: {v: len(path) - 1 for v, path in paths.items()}
+        for u, paths in shortest_paths_ho.items()
+    }
+    SPL_ho = dict_to_df(dict_sps=lengths, nodes=H.get_nodes())
 
     return shortest_paths_ho, SPL_ho
 
