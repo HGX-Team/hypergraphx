@@ -472,7 +472,7 @@ def are_commuting(laplacian_matrices: List[sparse.spmatrix], verbose=True) -> bo
 
             commutator = d1d2_product - d2d1_product
 
-            if not commutator.any():
+            if commutator.count_nonzero() > 0:
                 if verbose:
                     logger.info("The Laplacian matrices do not commute")
                 return False
