@@ -33,6 +33,7 @@ def test_adjacency_diagonal_is_zero(loaded_hypergraph: Hypergraph):
 def test_adjacency_from_dense_incidence(loaded_hypergraph: Hypergraph):
     N = loaded_hypergraph.num_nodes()
     dense_incidence = loaded_hypergraph.binary_incidence_matrix().todense()
+    dense_incidence = dense_incidence.astype(np.int64)  # uint8 would overflow
     dense_adj = dense_incidence @ dense_incidence.transpose()
     dense_adj[np.arange(N), np.arange(N)] = 0  # set diagonal to 0
 
