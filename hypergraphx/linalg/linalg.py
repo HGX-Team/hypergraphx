@@ -264,6 +264,8 @@ def adjacency_matrix(
     incidence, mapping = binary_incidence_matrix(
         hypergraph, return_mapping=True, format=format
     )
+    # The incidence matrix holds 8-bit integers, too small for counts above 255.
+    incidence = incidence.astype(np.int64)
     adj = _as_sparse_format(incidence @ incidence.transpose(), format)
     adj.setdiag(0)
     if return_mapping:
@@ -330,6 +332,9 @@ def dual_random_walk_adjacency(
     If return_mapping is True, return the dictionary of edge mappings.
     """
     incidence = binary_incidence_matrix(hypergraph, return_mapping=False, format=format)
+    # The incidence matrix holds 8-bit integers, so that hyperedges with 256 nodes in
+    # common would get a 0 here.
+    incidence = incidence.astype(np.int64)
     adj = incidence.transpose() @ incidence
     adj.data = np.ones_like(adj.data)
     adj = _as_sparse_format(adj, format)

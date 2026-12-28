@@ -115,3 +115,21 @@ def test_rw_adj_mapping_maps_back_all_and_only_edges_in_hypergraph(
     back_mapped_edges = {mapping[i] for i in range(loaded_hypergraph.num_edges())}
     hypergraph_edges = set(loaded_hypergraph.get_edges())
     assert back_mapped_edges == hypergraph_edges
+
+
+########################################################################################
+# Counts that do not fit in the 8-bit integers of the incidence matrix
+
+
+def test_adjacency_counts_above_255():
+    hypergraph = Hypergraph([(0, 1, i) for i in range(2, 302)])
+    adj = hypergraph.adjacency_matrix()
+    assert adj[0, 1] == adj[1, 0] == 300
+    assert adj[0, 2] == 1
+    assert hypergraph.adjacency_factor(t=1)[0] == 300 + 300
+
+
+def test_rw_adj_hyperedges_sharing_256_nodes():
+    small, large = tuple(range(256)), tuple(range(257))
+    adj = Hypergraph([small, large]).dual_random_walk_adjacency()
+    assert np.array_equal(adj.todense(), np.ones((2, 2)))
