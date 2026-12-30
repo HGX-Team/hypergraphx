@@ -1,8 +1,13 @@
 import numpy as np
+import pytest
 from scipy import sparse
 
 from hypergraphx import Hypergraph
-from hypergraphx.linalg.linalg import adjacency_matrix
+from hypergraphx.linalg.linalg import (
+    adjacency_matrix,
+    adjacency_matrix_by_order,
+    laplacian_matrix_by_order,
+)
 
 # Fixture loaded_hypergraph defined inside the package-level conftest.py
 
@@ -134,3 +139,33 @@ def test_rw_adj_hyperedges_sharing_256_nodes():
     small, large = tuple(range(256)), tuple(range(257))
     adj = Hypergraph([small, large]).dual_random_walk_adjacency()
     assert np.array_equal(adj.todense(), np.ones((2, 2)))
+
+
+def test_rw_adj_keeps_the_dtype_of_the_incidence_matrix():
+    adj = Hypergraph([(0, 1), (1, 2)]).dual_random_walk_adjacency()
+    assert adj.dtype == np.uint8
+
+
+@pytest.mark.parametrize("weight", [np.uint8(1), np.int8(1), np.bool_(True)])
+def test_matrices_by_order_with_narrow_integer_weights(weight):
+    edges = [(0, 1, i) for i in range(2, 302)]
+    hypergraph = Hypergraph(edges, weighted=True, weights=[weight] * 300)
+    adj = adjacency_matrix_by_order(hypergraph, order=2)
+    assert adj[0, 1] == adj[1, 0] == 300
+    assert adj[0, 2] == 1
+
+    laplacian = laplacian_matrix_by_order(hypergraph, order=2)
+    assert laplacian[0, 0] == 300 * 3 - 300
+    assert laplacian[0, 1] == laplacian[1, 0] == -300
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_matrices_by_order_keep_floating_point_weights(dtype):
+    weights = [dtype(0.5), dtype(1.5)]
+    hypergraph = Hypergraph([(0, 1, 2), (0, 1, 3)], weighted=True, weights=weights)
+    adj = adjacency_matrix_by_order(hypergraph, order=2)
+    assert adj.dtype == dtype
+    assert adj[0, 1] == 0.5**2 + 1.5**2
+
+    laplacian = laplacian_matrix_by_order(hypergraph, order=2)
+    assert laplacian[0, 1] == -(0.5**2 + 1.5**2)
