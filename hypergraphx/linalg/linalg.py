@@ -20,10 +20,14 @@ def _as_sparse_format(matrix: sparse.sparray, fmt: SparseFormat) -> sparse.sparr
 
 
 def _widen_integers(matrix: sparse.sparray) -> sparse.sparray:
-    """Convert integer and boolean matrices to 64-bit integers, so that the counts in
-    a matrix product do not overflow. Floating-point matrices are returned unchanged.
+    """Widen narrow integer and boolean matrices before multiplication.
+
+    Preserve 64-bit and floating-point dtypes. Use uint64 for uint32 inputs
+    because their squares can exceed the range of int64.
     """
-    if matrix.dtype.kind in "biu":
+    if matrix.dtype.kind == "u" and matrix.dtype.itemsize == 4:
+        return matrix.astype(np.uint64)
+    if matrix.dtype.kind in "biu" and matrix.dtype.itemsize < 8:
         return matrix.astype(np.int64)
     return matrix
 

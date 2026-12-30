@@ -169,3 +169,19 @@ def test_matrices_by_order_keep_floating_point_weights(dtype):
 
     laplacian = laplacian_matrix_by_order(hypergraph, order=2)
     assert laplacian[0, 1] == -(0.5**2 + 1.5**2)
+
+
+@pytest.mark.parametrize("fmt", ["csr", "csc"])
+@pytest.mark.parametrize(
+    "dtype, weight", [(np.uint32, 4_000_000_000), (np.uint64, 3_100_000_000)]
+)
+def test_matrices_by_order_preserve_large_unsigned_weights(fmt, dtype, weight):
+    hypergraph = Hypergraph([(0, 1, 2)], weighted=True, weights=[dtype(weight)])
+    expected = weight**2
+
+    adj = adjacency_matrix_by_order(hypergraph, order=2, format=fmt)
+    assert adj.dtype == np.uint64
+    assert int(adj[0, 1]) == int(adj[1, 0]) == expected
+
+    laplacian = laplacian_matrix_by_order(hypergraph, order=2, format=fmt)
+    assert laplacian[0, 1] == laplacian[1, 0] == -float(expected)
