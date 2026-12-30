@@ -19,6 +19,15 @@ def _as_sparse_format(matrix: sparse.sparray, fmt: SparseFormat) -> sparse.sparr
     raise ValueError(f"Unsupported sparse format: {fmt!r}. Expected 'csr' or 'csc'.")
 
 
+def _widen_integers(matrix: sparse.sparray) -> sparse.sparray:
+    """Convert integer and boolean matrices to 64-bit integers, so that the counts in
+    a matrix product do not overflow. Floating-point matrices are returned unchanged.
+    """
+    if matrix.dtype.kind in "biu":
+        return matrix.astype(np.int64)
+    return matrix
+
+
 def hye_list_to_binary_incidence(
     hye_list: List[Tuple[int]], shape: Optional[Tuple[int]] = None
 ) -> sparse.coo_array:
@@ -264,6 +273,8 @@ def adjacency_matrix(
     incidence, mapping = binary_incidence_matrix(
         hypergraph, return_mapping=True, format=format
     )
+    # The incidence matrix holds 8-bit integers, too small for counts above 255.
+    incidence = _widen_integers(incidence)
     adj = _as_sparse_format(incidence @ incidence.transpose(), format)
     adj.setdiag(0)
     if return_mapping:
@@ -297,6 +308,7 @@ def adjacency_matrix_by_order(
         return_mapping=True,
         format=format,
     )
+    incidence = _widen_integers(incidence)
     adj = _as_sparse_format(incidence @ incidence.transpose(), format)
     adj.setdiag(0)
     if return_mapping:
@@ -330,8 +342,11 @@ def dual_random_walk_adjacency(
     If return_mapping is True, return the dictionary of edge mappings.
     """
     incidence = binary_incidence_matrix(hypergraph, return_mapping=False, format=format)
+    # The incidence matrix holds 8-bit integers, so that hyperedges with 256 nodes in
+    # common would get a 0 here.
+    incidence = _widen_integers(incidence)
     adj = incidence.transpose() @ incidence
-    adj.data = np.ones_like(adj.data)
+    adj.data = np.ones_like(adj.data, dtype=np.uint8)
     adj = _as_sparse_format(adj, format)
     if return_mapping:
         edge_mapping = {i: edge for i, edge in enumerate(hypergraph.get_edges())}
@@ -381,6 +396,7 @@ def laplacian_matrix_by_order(
         return_mapping=True,
         format=format,
     )
+    incidence = _widen_integers(incidence)
 
     degree_mtx = degree_matrix(hypergraph, order, mapping=mapping, format=format)
     laplacian = degree_mtx.multiply(order + 1) - (incidence @ incidence.transpose())
